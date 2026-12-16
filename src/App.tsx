@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { firebaseReady } from './firebase'
 import { activity, leads, modules, type ModuleKey } from './data'
+import { useAuth } from './auth'
+import LoginPage from './LoginPage'
 
 const money = new Intl.NumberFormat('ms-MY', { style: 'currency', currency: 'MYR', maximumFractionDigits: 0 })
 
@@ -87,14 +89,21 @@ function ModulePlaceholder({ active }: { active: ModuleKey }) {
 }
 
 export default function App() {
+  const { user, profile, loading, demoMode, allowedModules, logout } = useAuth()
   const [active, setActive] = useState<ModuleKey>('command')
   const [open, setOpen] = useState(false)
+  if (loading) return <main className="auth-loading"><div className="loader" /><b>DMR ONE</b><span>Mengesahkan akses selamat…</span></main>
+  if (!demoMode && (!user || !profile || !profile.active)) return <LoginPage />
+  const visibleModules = modules.filter(item => allowedModules.includes(item.key))
+  const displayName = profile?.displayName || 'Pengguna DMR ONE'
+  const initials = displayName.split(' ').slice(0, 2).map(word => word[0]).join('').toUpperCase()
+  const roleLabel = profile?.role.replace('_', ' ').replace(/\b\w/g, value => value.toUpperCase()) || 'Demo'
   return <div className="app-shell">
     <aside className={open ? 'open' : ''}>
       <div className="brand"><span>DMR</span><b>ONE</b><small>BUSINESS OS</small></div>
-      <nav>{modules.map(item => <button key={item.key} className={active === item.key ? 'active' : ''} onClick={() => { setActive(item.key); setOpen(false) }}><i>{item.short}</i><span>{item.label}</span></button>)}</nav>
+      <nav>{visibleModules.map(item => <button key={item.key} className={active === item.key ? 'active' : ''} onClick={() => { setActive(item.key); setOpen(false) }}><i>{item.short}</i><span>{item.label}</span></button>)}</nav>
       <div className="system-status"><i className={firebaseReady ? 'online' : ''} /><div><b>{firebaseReady ? 'Sistem disambungkan' : 'Mod demonstrasi'}</b><small>{firebaseReady ? 'Firebase aktif' : 'Firebase belum dikonfigurasi'}</small></div></div>
-      <div className="user"><span>MR</span><div><b>Muhamad Riduwan</b><small>CEO · DMR Telco</small></div><button>⋮</button></div>
+      <div className="user"><span>{initials}</span><div><b>{displayName}</b><small>{roleLabel} · {profile?.organizationName}</small></div><button title="Log keluar" onClick={logout}>↗</button></div>
     </aside>
     {open && <button className="scrim" aria-label="Tutup menu" onClick={() => setOpen(false)} />}
     <main>
