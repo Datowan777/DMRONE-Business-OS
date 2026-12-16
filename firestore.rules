@@ -36,6 +36,22 @@ service cloud.firestore {
         && request.resource.data.status == 'onboarding';
       allow update: if memberOf(tenantId) && unchangedScope();
       allow delete: if false;
+
+      match /leads/{leadId} {
+        allow read: if memberOf(tenantId);
+        allow create, update: if memberOf(tenantId)
+          && request.resource.data.tenantId == tenantId;
+        allow delete: if memberOf(tenantId)
+          && get(/databases/$(database)/documents/tenant_memberships/$(membershipKey(tenantId))).data.role in ['super_admin', 'org_admin'];
+      }
+      match /campaigns/{campaignId} {
+        allow read: if memberOf(tenantId);
+        allow create, update: if memberOf(tenantId)
+          && request.resource.data.tenantId == tenantId
+          && get(/databases/$(database)/documents/tenant_memberships/$(membershipKey(tenantId))).data.role in ['super_admin', 'org_admin', 'marketing'];
+        allow delete: if memberOf(tenantId)
+          && get(/databases/$(database)/documents/tenant_memberships/$(membershipKey(tenantId))).data.role in ['super_admin', 'org_admin'];
+      }
     }
     match /companies/{companyId} {
       allow read: if companyMember(resource.data.tenantId, companyId);

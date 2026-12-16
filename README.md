@@ -17,6 +17,8 @@ Asas produk menuju pelancaran 2027. Dashboard responsif, struktur modul, konfigu
 - People & HR
 - YARCare Connect
 - Firebase Authentication dan kawalan akses berasaskan peranan
+- CRM prospek masa nyata dan pipeline jualan
+- Marketing Campaigns dengan bajet serta status kempen
 
 ## Peranan akses
 
