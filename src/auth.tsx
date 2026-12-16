@@ -16,6 +16,24 @@ export type UserProfile = {
   active: boolean
 }
 
+type PlatformUser = {
+  id: string
+  displayName: string
+  email: string
+  defaultTenantId: string
+  status: 'active' | 'inactive'
+}
+
+type TenantMembership = {
+  userId: string
+  tenantId: string
+  tenantName: string
+  role: Role
+  status: 'active' | 'inactive'
+  companyIds: string[]
+  branchIds: string[]
+}
+
 const roleModules: Record<Role, ModuleKey[]> = {
   super_admin: ['command', 'marketing', 'crm', 'studio', 'commerce', 'finance', 'people', 'yarcare'],
   org_admin: ['command', 'marketing', 'crm', 'studio', 'commerce', 'finance', 'people', 'yarcare'],
@@ -70,14 +88,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return
       }
       try {
-        const snapshot = await getDoc(doc(firestore, 'users', currentUser.uid))
-        if (!snapshot.exists()) {
+        const userSnapshot = await getDoc(doc(firestore, 'platform_users', currentUser.uid))
+        if (!userSnapshot.exists()) {
           setProfile(null)
           setError('Akaun telah disahkan tetapi profil akses belum diluluskan oleh pentadbir.')
         } else {
-          const data = snapshot.data() as Omit<UserProfile, 'uid'>
-          setProfile({ ...data, uid: currentUser.uid })
-          if (!data.active) setError('Akaun ini telah dinyahaktifkan. Hubungi pentadbir DMR ONE.')
+          const platformUser = userSnapshot.data() as PlatformUser
+          const membershipId = `${currentUser.uid}_${platformUser.defaultTenantId}`
+          const membershipSnapshot = await getDoc(doc(firestore, 'tenant_memberships', membershipId))
+          if (!membershipSnapshot.exists()) {
+            setProfile(null)
+            setError('Profil organisasi belum diberikan kepada akaun ini.')
+          } else {
+            const membership = membershipSnapshot.data() as TenantMembership
+            const active = platformUser.status === 'active' && membership.status === 'active'
+            setProfile({
+              uid: currentUser.uid,
+              displayName: platformUser.displayName,
+              email: platformUser.email,
+              orgId: membership.tenantId,
+              organizationName: membership.tenantName,
+              role: membership.role,
+              active,
+            })
+            if (!active) setError('Akaun ini telah dinyahaktifkan. Hubungi pentadbir DMR ONE.')
+          }
         }
       } catch {
         setProfile(null)

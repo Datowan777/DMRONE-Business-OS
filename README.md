@@ -20,7 +20,7 @@ Asas produk menuju pelancaran 2027. Dashboard responsif, struktur modul, konfigu
 
 ## Peranan akses
 
-`super_admin`, `org_admin`, `marketing`, `sales`, `finance`, `hr`, `yarcare` dan `auditor`. Setiap pengguna wajib mempunyai dokumen `users/{uid}` yang menyimpan `orgId`, `organizationName`, `role` dan status `active`. Akaun Authentication tanpa profil Firestore tidak diberikan akses.
+`super_admin`, `org_admin`, `marketing`, `sales`, `finance`, `hr`, `yarcare` dan `auditor`. Identiti pengguna disimpan pada `platform_users/{uid}` dan akses organisasi pada `tenant_memberships/{uid}_{tenantId}`. Struktur ini mengekalkan skema multi-tenant yang telah tersedia dalam projek Firebase. Akaun Authentication tanpa kedua-dua rekod tersebut tidak diberikan akses.
 
 ## Pembangunan tempatan
 

@@ -2,27 +2,73 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
-    function userDoc() { return get(/databases/$(database)/documents/users/$(request.auth.uid)); }
-    function activeUser() { return signedIn() && userDoc().data.active == true; }
-    function sameOrg(orgId) { return activeUser() && userDoc().data.orgId == orgId; }
-    function hasRole(roles) { return activeUser() && userDoc().data.role in roles; }
+    function membershipKey(tenantId) { return request.auth.uid + '_' + tenantId; }
+    function activeMember(tenantId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/tenant_memberships/$(membershipKey(tenantId)))
+        && get(/databases/$(database)/documents/tenant_memberships/$(membershipKey(tenantId))).data.status == 'active';
+    }
+    function memberOf(tenantId) { return activeMember(tenantId); }
+    function companyMember(tenantId, companyId) {
+      return activeMember(tenantId)
+        && (companyId in get(/databases/$(database)/documents/tenant_memberships/$(membershipKey(tenantId))).data.companyIds);
+    }
+    function branchMember(tenantId, branchId) {
+      return activeMember(tenantId)
+        && (branchId in get(/databases/$(database)/documents/tenant_memberships/$(membershipKey(tenantId))).data.branchIds);
+    }
+    function unchangedScope() {
+      return request.resource.data.tenantId == resource.data.tenantId
+        && request.resource.data.companyId == resource.data.companyId;
+    }
 
-    match /users/{userId} {
-      allow read: if signedIn() && (request.auth.uid == userId || hasRole(['super_admin','org_admin']));
-      allow write: if hasRole(['super_admin','org_admin']);
+    match /platform_users/{userId} {
+      allow read: if signedIn() && request.auth.uid == userId;
+      allow create: if signedIn() && request.auth.uid == userId && request.resource.data.id == userId;
+      allow update: if signedIn() && request.auth.uid == userId
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.email == resource.data.email;
+      allow delete: if false;
     }
-    match /organizations/{orgId} {
-      allow read: if sameOrg(orgId);
-      allow write: if hasRole(['super_admin','org_admin']);
-      match /{document=**} {
-        allow read: if sameOrg(orgId);
-        allow create, update: if sameOrg(orgId);
-        allow delete: if sameOrg(orgId) && hasRole(['super_admin','org_admin']);
-      }
+    match /tenants/{tenantId} {
+      allow read: if memberOf(tenantId);
+      allow create: if signedIn() && request.resource.data.ownerUserId == request.auth.uid
+        && request.resource.data.status == 'onboarding';
+      allow update: if memberOf(tenantId) && unchangedScope();
+      allow delete: if false;
     }
-    match /auditLogs/{logId} {
-      allow read: if hasRole(['super_admin','org_admin','auditor']);
-      allow write: if false;
+    match /companies/{companyId} {
+      allow read: if companyMember(resource.data.tenantId, companyId);
+      allow create: if memberOf(request.resource.data.tenantId);
+      allow update: if companyMember(resource.data.tenantId, companyId) && unchangedScope();
+      allow delete: if false;
     }
+    match /branches/{branchId} {
+      allow read: if branchMember(resource.data.tenantId, branchId);
+      allow create: if companyMember(request.resource.data.tenantId, request.resource.data.companyId);
+      allow update: if branchMember(resource.data.tenantId, branchId) && unchangedScope();
+      allow delete: if false;
+    }
+    match /tenant_memberships/{membershipId} {
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid || memberOf(resource.data.tenantId));
+      allow create: if signedIn() && request.resource.data.userId != request.auth.uid
+        && memberOf(request.resource.data.tenantId);
+      allow update: if signedIn() && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.tenantId == resource.data.tenantId;
+      allow delete: if false;
+    }
+    match /roles/{roleId} {
+      allow read: if memberOf(resource.data.tenantId);
+      allow create: if memberOf(request.resource.data.tenantId) && request.resource.data.type != 'platform';
+      allow update: if memberOf(resource.data.tenantId) && !resource.data.isSystemRole && unchangedScope();
+      allow delete: if false;
+    }
+    match /audit_events/{eventId} {
+      allow read: if memberOf(resource.data.tenantId);
+      allow create: if signedIn() && request.resource.data.actorUserId == request.auth.uid;
+      allow update, delete: if false;
+    }
+    match /{document=**} { allow read, write: if false; }
   }
 }
