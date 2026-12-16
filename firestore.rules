@@ -1,0 +1,27 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function userDoc() { return get(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function sameOrg(orgId) { return signedIn() && userDoc().data.orgId == orgId; }
+    function hasRole(roles) { return signedIn() && userDoc().data.role in roles; }
+
+    match /users/{userId} {
+      allow read: if signedIn() && (request.auth.uid == userId || hasRole(['super_admin','org_admin']));
+      allow write: if hasRole(['super_admin','org_admin']);
+    }
+    match /organizations/{orgId} {
+      allow read: if sameOrg(orgId);
+      allow write: if hasRole(['super_admin','org_admin']);
+      match /{document=**} {
+        allow read: if sameOrg(orgId);
+        allow create, update: if sameOrg(orgId);
+        allow delete: if sameOrg(orgId) && hasRole(['super_admin','org_admin']);
+      }
+    }
+    match /auditLogs/{logId} {
+      allow read: if hasRole(['super_admin','org_admin','auditor']);
+      allow write: if false;
+    }
+  }
+}
