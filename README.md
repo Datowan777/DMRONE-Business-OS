@@ -19,6 +19,7 @@ Asas produk menuju pelancaran 2027. Dashboard responsif, struktur modul, konfigu
 - Firebase Authentication dan kawalan akses berasaskan peranan
 - CRM prospek masa nyata dan pipeline jualan
 - Marketing Campaigns dengan bajet serta status kempen
+- AI Content Studio untuk brief, draf copywriting dan aliran kelulusan kandungan
 
 ## Peranan akses
 

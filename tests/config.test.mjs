@@ -13,3 +13,11 @@ test('environment file contains no committed secrets', async () => {
   const sample = await readFile('.env.example', 'utf8')
   for (const line of sample.trim().split('\n')) assert.match(line, /^[A-Z0-9_]+=$/)
 })
+
+test('tenant modules have scoped Firestore rules', async () => {
+  const rules = await readFile('firestore.rules', 'utf8')
+  assert.match(rules, /match \/leads\/\{leadId\}/)
+  assert.match(rules, /match \/campaigns\/\{campaignId\}/)
+  assert.match(rules, /match \/contentDrafts\/\{draftId\}/)
+  assert.match(rules, /request\.resource\.data\.tenantId == tenantId/)
+})
