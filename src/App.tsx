@@ -3,6 +3,8 @@ import { firebaseReady } from './firebase'
 import { activity, leads, modules, type ModuleKey } from './data'
 import { useAuth } from './auth'
 import LoginPage from './LoginPage'
+import CRMModule from './CRMModule'
+import MarketingModule from './MarketingModule'
 
 const money = new Intl.NumberFormat('ms-MY', { style: 'currency', currency: 'MYR', maximumFractionDigits: 0 })
 
@@ -108,7 +110,7 @@ export default function App() {
     {open && <button className="scrim" aria-label="Tutup menu" onClick={() => setOpen(false)} />}
     <main>
       <header><button className="menu" onClick={() => setOpen(!open)}><Icon name="menu" /></button><div className="search"><Icon name="search" /><input aria-label="Cari" placeholder="Cari prospek, invois, kempen..." /></div><button className="create"><Icon name="plus" /> Cipta baharu</button><button className="icon-btn"><Icon name="bell" /><i /></button></header>
-      <div className="page">{active === 'command' ? <Dashboard /> : <ModulePlaceholder active={active} />}</div>
+      <div className="page">{active === 'command' ? <Dashboard /> : active === 'crm' ? <CRMModule /> : active === 'marketing' ? <MarketingModule /> : <ModulePlaceholder active={active} />}</div>
     </main>
   </div>
 }
