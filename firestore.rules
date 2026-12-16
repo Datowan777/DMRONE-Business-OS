@@ -3,8 +3,9 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function userDoc() { return get(/databases/$(database)/documents/users/$(request.auth.uid)); }
-    function sameOrg(orgId) { return signedIn() && userDoc().data.orgId == orgId; }
-    function hasRole(roles) { return signedIn() && userDoc().data.role in roles; }
+    function activeUser() { return signedIn() && userDoc().data.active == true; }
+    function sameOrg(orgId) { return activeUser() && userDoc().data.orgId == orgId; }
+    function hasRole(roles) { return activeUser() && userDoc().data.role in roles; }
 
     match /users/{userId} {
       allow read: if signedIn() && (request.auth.uid == userId || hasRole(['super_admin','org_admin']));

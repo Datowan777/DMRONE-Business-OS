@@ -16,6 +16,11 @@ Asas produk menuju pelancaran 2027. Dashboard responsif, struktur modul, konfigu
 - Finance, invois dan komisen
 - People & HR
 - YARCare Connect
+- Firebase Authentication dan kawalan akses berasaskan peranan
+
+## Peranan akses
+
+`super_admin`, `org_admin`, `marketing`, `sales`, `finance`, `hr`, `yarcare` dan `auditor`. Setiap pengguna wajib mempunyai dokumen `users/{uid}` yang menyimpan `orgId`, `organizationName`, `role` dan status `active`. Akaun Authentication tanpa profil Firestore tidak diberikan akses.
 
 ## Pembangunan tempatan
 
