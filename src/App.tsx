@@ -135,7 +135,7 @@ export default function App() {
     </aside>
     {open && <button className="scrim" aria-label="Tutup menu" onClick={() => setOpen(false)} />}
     <main>
-      <header><button className="menu" onClick={() => setOpen(!open)}><Icon name="menu" /></button><div className="search"><Icon name="search" /><input aria-label="Cari" placeholder="Cari prospek, invois, kempen..." /></div><button className="create"><Icon name="plus" /> Cipta baharu</button><button className="icon-btn"><Icon name="bell" /><i /></button></header>
+      <header><button className="menu" aria-label="Buka menu" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="menu" /></button><div className="search"><Icon name="search" /><input aria-label="Cari" placeholder="Cari prospek, invois, kempen..." /></div><button className="create"><Icon name="plus" /> Cipta baharu</button><button className="icon-btn"><Icon name="bell" /><i /></button></header>
       <div className="page">{active === 'admin' && profile?.role === 'super_admin' && profile.active ? <MasterAdminModule key={profile.uid + ':' + profile.orgId} profile={profile} /> : usePilot && ['command', 'crm', 'finance', 'commerce'].includes(active)
           ? <TelcoPilot key={profile.uid + ':' + profile.orgId + ':' + view} profile={profile} view={view} />
           : usePilot && active === 'marketing' && (profile.role === 'sales' || (adminRole(profile.role) && !currentSource))
