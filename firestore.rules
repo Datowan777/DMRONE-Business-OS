@@ -73,14 +73,14 @@ service cloud.firestore {
       allow update: if branchMember(resource.data.tenantId, branchId) && unchangedScope();
       allow delete: if false;
     }
+    function canReviewMemberships(tenantId) {
+      return activeMember(tenantId)
+        && get(/databases/$(database)/documents/tenant_memberships/$(membershipKey(tenantId))).data.role == 'super_admin';
+    }
     match /tenant_memberships/{membershipId} {
-      allow read: if signedIn() && (resource.data.userId == request.auth.uid || memberOf(resource.data.tenantId));
-      allow create: if signedIn() && request.resource.data.userId != request.auth.uid
-        && memberOf(request.resource.data.tenantId);
-      allow update: if signedIn() && resource.data.userId == request.auth.uid
-        && request.resource.data.userId == resource.data.userId
-        && request.resource.data.tenantId == resource.data.tenantId;
-      allow delete: if false;
+      allow get: if signedIn() && (resource.data.userId == request.auth.uid || canReviewMemberships(resource.data.tenantId));
+      allow list: if canReviewMemberships(resource.data.tenantId);
+      allow write: if false;
     }
     match /roles/{roleId} {
       allow read: if memberOf(resource.data.tenantId);

@@ -1,3 +1,4 @@
+import MasterAdminModule from './MasterAdminModule'
 import { useMemo, useState } from 'react'
 import { firebaseReady } from './firebase'
 import { activity, leads, modules, type ModuleKey } from './data'
@@ -86,7 +87,7 @@ function Dashboard() {
 function ModulePlaceholder({ active }: { active: ModuleKey }) {
   const module = modules.find(item => item.key === active)!
   const copy: Record<ModuleKey, string> = {
-    command: '', marketing: 'Rancang, terbit dan ukur kempen merentas Meta, TikTok dan Google.', crm: 'Satukan prospek, WhatsApp, tugasan susulan dan pipeline jualan.', studio: 'Jana copywriting, poster, video pendek dan variasi kempen menggunakan AI.', commerce: 'Urus POS, katalog, inventori, pesanan, vendor dan marketplace.', finance: 'Pantau invois, pembayaran, komisen, e-Invois dan prestasi kewangan.', people: 'Urus staf, kehadiran, tugasan, prestasi, cuti dan penggajian.', yarcare: 'Hubungkan usahawan layak kepada subsidi, program dan proses kelulusan YARCare.'
+    admin: '', command: '', marketing: 'Rancang, terbit dan ukur kempen merentas Meta, TikTok dan Google.', crm: 'Satukan prospek, WhatsApp, tugasan susulan dan pipeline jualan.', studio: 'Jana copywriting, poster, video pendek dan variasi kempen menggunakan AI.', commerce: 'Urus POS, katalog, inventori, pesanan, vendor dan marketplace.', finance: 'Pantau invois, pembayaran, komisen, e-Invois dan prestasi kewangan.', people: 'Urus staf, kehadiran, tugasan, prestasi, cuti dan penggajian.', yarcare: 'Hubungkan usahawan layak kepada subsidi, program dan proses kelulusan YARCare.'
   }
   return <section className="module-page"><span className="module-badge">{module.short}</span><p className="eyebrow">DMR ONE MODULE</p><h1>{module.label}</h1><p>{copy[active]}</p><div className="coming"><Icon name="spark" /><div><b>Modul asas sudah dipetakan</b><span>Aliran kerja, kawalan akses dan integrasi API akan diaktifkan secara berfasa menuju pelancaran 2027.</span></div></div></section>
 }
@@ -123,7 +124,7 @@ export default function App() {
     {open && <button className="scrim" aria-label="Tutup menu" onClick={() => setOpen(false)} />}
     <main>
       <header><button className="menu" onClick={() => setOpen(!open)}><Icon name="menu" /></button><div className="search"><Icon name="search" /><input aria-label="Cari" placeholder="Cari prospek, invois, kempen..." /></div><button className="create"><Icon name="plus" /> Cipta baharu</button><button className="icon-btn"><Icon name="bell" /><i /></button></header>
-      <div className="page">{active === 'command' ? <Dashboard /> : active === 'crm' ? <CRMModule /> : active === 'marketing' ? <MarketingModule key={currentSource?.id ?? 'manual'} source={currentSource} /> : active === 'studio' ? <ContentStudioModule onCreateCampaign={openCampaign} /> : <ModulePlaceholder active={active} />}</div>
+      <div className="page">{active === 'admin' && profile?.role === 'super_admin' && profile.active ? <MasterAdminModule key={profile.uid + ':' + profile.orgId} profile={profile} /> : active === 'admin' || active === 'command' ? <Dashboard /> : active === 'crm' ? <CRMModule /> : active === 'marketing' ? <MarketingModule key={currentSource?.id ?? 'manual'} source={currentSource} /> : active === 'studio' ? <ContentStudioModule onCreateCampaign={openCampaign} /> : <ModulePlaceholder active={active} />}</div>
     </main>
   </div>
 }
