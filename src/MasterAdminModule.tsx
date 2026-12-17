@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
-import { collection, limit, onSnapshot, query, where } from 'firebase/firestore'
+import { useEffect, useState, type FormEvent } from 'react'
+import { addDoc, collection, doc, limit, onSnapshot, query, serverTimestamp, updateDoc, where } from 'firebase/firestore'
 import type { UserProfile } from './auth'
 import { db } from './firebase'
+import { teamRoles, isTeamRole, type TeamRole } from './teamRoles'
 
 type Member = {
   id: string
@@ -25,6 +26,52 @@ const roleLabels: Record<string, string> = {
 export default function MasterAdminModule({ profile }: { profile: UserProfile }) {
   const [members, setMembers] = useState<Member[] | null>(null)
   const [error, setError] = useState(false)
+  const [email, setEmail] = useState('')
+  const [role, setRole] = useState<TeamRole>('sales')
+  const [link, setLink] = useState('')
+  const [pending, setPending] = useState(false)
+  const [feedback, setFeedback] = useState('')
+  const [failure, setFailure] = useState(false)
+
+  async function createInvite(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!db || pending || !email.trim()) return
+    setPending(true)
+    setFeedback('')
+    setLink('')
+    try {
+      const invitation = await addDoc(collection(db, 'team_invitations'), {
+        tenantId: profile.orgId, tenantName: profile.organizationName,
+        email: email.trim().toLowerCase(), role, status: 'pending',
+        createdAt: serverTimestamp(), createdBy: profile.uid,
+      })
+      setLink(window.location.origin + '/#jemputan=' + invitation.id)
+      setEmail('')
+      setFailure(false)
+      setFeedback('Jemputan tersedia selama 7 hari. Kongsi pautan dengan penerima.')
+    } catch {
+      setFailure(true)
+      setFeedback('Jemputan gagal disediakan. Semak kebenaran akses dan cuba lagi.')
+    } finally {
+      setPending(false)
+    }
+  }
+
+  async function updateRole(member: Member, newRole: string) {
+    if (!db || pending || !isTeamRole(newRole) || member.role === newRole) return
+    setPending(true)
+    setFeedback('')
+    try {
+      await updateDoc(doc(db, 'tenant_memberships', member.id), { role: newRole })
+      setFailure(false)
+      setFeedback('Peranan pengguna dikemas kini.')
+    } catch {
+      setFailure(true)
+      setFeedback('Peranan gagal diubah. Semak kebenaran akses.')
+    } finally {
+      setPending(false)
+    }
+  }
 
   useEffect(() => {
     if (!db) return
@@ -53,6 +100,20 @@ export default function MasterAdminModule({ profile }: { profile: UserProfile })
           <p>{profile.organizationName} · Semakan akses pengguna</p>
         </div>
       </div>
+      {db && (
+        <form className="data-form" onSubmit={createInvite}>
+          <div className="form-heading"><b>Jemput pengguna</b></div>
+          <div className="form-grid">
+            <label>E-mel penerima<input type="email" required maxLength={254} value={email} onChange={event => setEmail(event.target.value)} /></label>
+            <label>Peranan<select value={role} onChange={event => {
+              if (isTeamRole(event.target.value)) setRole(event.target.value)
+            }}>{teamRoles.map(value => <option key={value} value={value}>{roleLabels[value]}</option>)}</select></label>
+          </div>
+          <div className="form-actions"><button className="primary" disabled={pending}>Sediakan pautan jemputan</button></div>
+          {link && <label>Pautan jemputan<input readOnly value={link} onFocus={event => event.target.select()} style={{ width: '100%' }} /></label>}
+        </form>
+      )}
+      {feedback && <div className={failure ? 'form-alert error' : 'form-alert success'} role={failure ? 'alert' : 'status'}>{feedback}</div>}
       <div className="workspace-panel">
         {!db && <div className="empty-state">Senarai pengguna tersedia apabila Firebase disambungkan.</div>}
         {db && error && <div className="empty-state" role="alert">Senarai pengguna gagal dimuatkan. Semak akses organisasi.</div>}
@@ -71,7 +132,12 @@ export default function MasterAdminModule({ profile }: { profile: UserProfile })
                   {members.slice(0, maxRows).map(member => (
                     <tr key={member.id}>
                       <td>{member.userId === profile.uid ? profile.displayName + ' (anda)' : member.userId}</td>
-                      <td>{roleLabels[member.role] ?? 'Peranan tidak dikenali'}</td>
+                      <td>{member.userId !== profile.uid && isTeamRole(member.role) ? (
+                        <select aria-label={'Peranan pengguna ' + member.userId} value={member.role} disabled={pending}
+                          onChange={event => void updateRole(member, event.target.value)}>
+                          {teamRoles.map(value => <option key={value} value={value}>{roleLabels[value]}</option>)}
+                        </select>
+                      ) : roleLabels[member.role] ?? 'Peranan tidak dikenali'}</td>
                       <td>{member.status === 'active' ? 'Aktif' : member.status === 'inactive' ? 'Tidak aktif' : 'Tidak diketahui'}</td>
                     </tr>
                   ))}
