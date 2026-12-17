@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { addDoc, collection, onSnapshot, orderBy, query, serverTimestamp, updateDoc, doc } from 'firebase/firestore'
+import { addDoc, collection, onSnapshot, orderBy, query, serverTimestamp, updateDoc, doc, where } from 'firebase/firestore'
 import { db } from './firebase'
 import { useAuth } from './auth'
 
@@ -32,12 +32,15 @@ export default function CRMModule() {
 
   useEffect(() => {
     if (!db || !profile?.orgId) return
-    const leadQuery = query(collection(db, 'tenants', profile.orgId, 'leads'), orderBy('updatedAt', 'desc'))
+    const leadsRef = collection(db, 'tenants', profile.orgId, 'leads')
+    const leadQuery = profile.role === 'sales'
+      ? query(leadsRef, where('assignedTo', '==', profile.uid))
+      : query(leadsRef, orderBy('updatedAt', 'desc'))
     return onSnapshot(leadQuery, snapshot => {
       setLeads(snapshot.docs.map(item => ({ id: item.id, ...item.data() } as Lead)))
       setLoading(false)
     }, () => { setError('Data prospek tidak dapat dimuatkan.'); setLoading(false) })
-  }, [profile?.orgId])
+  }, [profile?.orgId, profile?.role, profile?.uid])
 
   const visibleLeads = filter === 'Semua' ? leads : leads.filter(lead => lead.stage === filter)
   const pipeline = useMemo(() => leads.filter(lead => !['Menang', 'Tidak berjaya'].includes(lead.stage)).reduce((sum, lead) => sum + Number(lead.value || 0), 0), [leads])
@@ -50,6 +53,7 @@ export default function CRMModule() {
     try {
       await addDoc(collection(db, 'tenants', profile.orgId, 'leads'), {
         ...form,
+        assignedTo: profile.role === 'sales' ? profile.uid : form.assignedTo,
         value: Number(form.value || 0),
         tenantId: profile.orgId,
         createdBy: profile.uid,
@@ -77,7 +81,7 @@ export default function CRMModule() {
       <label>E-mel<input type="email" value={form.email} onChange={e => setForm({...form,email:e.target.value})} /></label>
       <label>Sumber<select value={form.source} onChange={e => setForm({...form,source:e.target.value})}>{sources.map(item => <option key={item}>{item}</option>)}</select></label>
       <label>Nilai peluang (RM)<input type="number" min="0" value={form.value} onChange={e => setForm({...form,value:e.target.value})} /></label>
-      <label>Ditugaskan kepada<input value={form.assignedTo} onChange={e => setForm({...form,assignedTo:e.target.value})} placeholder="Nama perunding" /></label>
+      {profile?.role !== 'sales' && <label>Ditugaskan kepada<input value={form.assignedTo} onChange={e => setForm({...form,assignedTo:e.target.value})} placeholder="UID ejen" /></label>}
     </div><div className="form-actions"><button type="button" onClick={() => setShowForm(false)}>Batal</button><button className="primary" disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan prospek'}</button></div></form>}
     {error && <div className="form-alert error">{error}</div>}
     <div className="workspace-panel"><div className="workspace-toolbar"><div className="filter-tabs">{['Semua', ...stages].map(item => <button key={item} className={filter === item ? 'active' : ''} onClick={() => setFilter(item)}>{item}</button>)}</div><span>{visibleLeads.length} rekod</span></div>

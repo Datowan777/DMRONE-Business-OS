@@ -3,6 +3,7 @@ import { onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword,
 import { doc, getDoc } from 'firebase/firestore'
 import { auth, db, firebaseReady } from './firebase'
 import type { ModuleKey } from './data'
+import { pilotEnabled } from './telco'
 
 export type Role = 'super_admin' | 'org_admin' | 'marketing' | 'sales' | 'finance' | 'hr' | 'yarcare' | 'auditor'
 
@@ -38,7 +39,7 @@ const roleModules: Record<Role, ModuleKey[]> = {
   super_admin: ['admin', 'command', 'marketing', 'crm', 'studio', 'commerce', 'finance', 'people', 'yarcare'],
   org_admin: ['command', 'marketing', 'crm', 'studio', 'commerce', 'finance', 'people', 'yarcare'],
   marketing: ['command', 'marketing', 'crm', 'studio'],
-  sales: ['command', 'crm', 'commerce'],
+  sales: pilotEnabled ? ['command', 'marketing', 'crm', 'commerce'] : ['command', 'crm', 'commerce'],
   finance: ['command', 'commerce', 'finance'],
   hr: ['command', 'people'],
   yarcare: ['command', 'yarcare'],

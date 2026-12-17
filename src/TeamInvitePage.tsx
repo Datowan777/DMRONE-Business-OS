@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { createUserWithEmailAndPassword, getIdToken, reload, sendEmailVerification, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
 import { doc, runTransaction, serverTimestamp } from 'firebase/firestore'
 import { auth, db } from './firebase'
-import { isTeamRole } from './teamRoles'
+import { isInviteRole } from './teamRoles'
 
 export default function TeamInvitePage({ inviteId, user }: { inviteId: string; user: User | null }) {
   const [email, setEmail] = useState('')
@@ -65,7 +65,7 @@ export default function TeamInvitePage({ inviteId, user }: { inviteId: string; u
     await runTransaction(firestore, async tx => {
       const ticket = (await tx.get(ticketRef)).data()
       const account = await tx.get(profileRef)
-      if (!ticket || ticket.email !== verifiedEmail || ticket.status !== 'pending' || !isTeamRole(ticket.role)) {
+      if (!ticket || ticket.email !== verifiedEmail || ticket.status !== 'pending' || !isInviteRole(ticket.role)) {
         throw new Error('Jemputan tidak sah.')
       }
       if (account.exists() && account.data().defaultTenantId !== ticket.tenantId) {

@@ -1,3 +1,6 @@
+import TelcoPilot, { TelcoCampaign } from './TelcoPilot'
+import TelcoLanding from './TelcoLanding'
+import { pilotEnabled, parseReferral, adminRole } from './telco'
 import TeamInvitePage from './TeamInvitePage'
 import MasterAdminModule from './MasterAdminModule'
 import { useMemo, useState } from 'react'
@@ -95,13 +98,19 @@ function ModulePlaceholder({ active }: { active: ModuleKey }) {
 
 export default function App() {
   const { user, profile, loading, demoMode, allowedModules, logout } = useAuth()
-  const [active, setActive] = useState<ModuleKey>('command')
+  const [selectedModule, setActive] = useState<ModuleKey>('command')
   const [open, setOpen] = useState(false)
   const [campaignSource, setCampaignSource] = useState<{ uid: string; orgId: string; content: CampaignContentSource } | null>(null)
+  const search = new URLSearchParams(window.location.search)
+  if (pilotEnabled && search.has('kempen')) return <TelcoLanding referral={parseReferral(search)} />
   if (loading) return <main className="auth-loading"><div className="loader" /><b>DMR ONE</b><span>Mengesahkan akses selamat…</span></main>
   const inviteId = new URLSearchParams(window.location.hash.slice(1)).get('jemputan')
   if (inviteId && /^[A-Za-z0-9]{20}$/.test(inviteId)) return <TeamInvitePage inviteId={inviteId} user={user} />
   if (!demoMode && (!user || !profile || !profile.active)) return <LoginPage />
+  const active = allowedModules.includes(selectedModule) ? selectedModule : 'command'
+  const usePilot = pilotEnabled && profile && ['super_admin', 'org_admin', 'sales', 'finance'].includes(profile.role)
+  const view = active === 'finance' || (active === 'commerce' && profile?.role === 'finance')
+    ? 'finance' : active === 'command' ? 'command' : 'crm'
   const currentSource = campaignSource && profile && campaignSource.uid === profile.uid && campaignSource.orgId === profile.orgId
     ? campaignSource.content
     : undefined
@@ -127,7 +136,11 @@ export default function App() {
     {open && <button className="scrim" aria-label="Tutup menu" onClick={() => setOpen(false)} />}
     <main>
       <header><button className="menu" onClick={() => setOpen(!open)}><Icon name="menu" /></button><div className="search"><Icon name="search" /><input aria-label="Cari" placeholder="Cari prospek, invois, kempen..." /></div><button className="create"><Icon name="plus" /> Cipta baharu</button><button className="icon-btn"><Icon name="bell" /><i /></button></header>
-      <div className="page">{active === 'admin' && profile?.role === 'super_admin' && profile.active ? <MasterAdminModule key={profile.uid + ':' + profile.orgId} profile={profile} /> : active === 'admin' || active === 'command' ? <Dashboard /> : active === 'crm' ? <CRMModule /> : active === 'marketing' ? <MarketingModule key={currentSource?.id ?? 'manual'} source={currentSource} /> : active === 'studio' ? <ContentStudioModule onCreateCampaign={openCampaign} /> : <ModulePlaceholder active={active} />}</div>
+      <div className="page">{active === 'admin' && profile?.role === 'super_admin' && profile.active ? <MasterAdminModule key={profile.uid + ':' + profile.orgId} profile={profile} /> : usePilot && ['command', 'crm', 'finance', 'commerce'].includes(active)
+          ? <TelcoPilot key={profile.uid + ':' + profile.orgId + ':' + view} profile={profile} view={view} />
+          : usePilot && active === 'marketing' && (profile.role === 'sales' || (adminRole(profile.role) && !currentSource))
+            ? <><TelcoCampaign key={profile.uid + ':' + profile.orgId} profile={profile} />{adminRole(profile.role) && <MarketingModule key={profile.orgId} />}</>
+            : active === 'admin' || active === 'command' ? <Dashboard /> : active === 'crm' ? <CRMModule /> : active === 'marketing' ? <MarketingModule key={currentSource?.id ?? 'manual'} source={currentSource} /> : active === 'studio' ? <ContentStudioModule onCreateCampaign={openCampaign} /> : <ModulePlaceholder active={active} />}</div>
     </main>
   </div>
 }

@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { addDoc, collection, doc, limit, onSnapshot, query, serverTimestamp, updateDoc, where } from 'firebase/firestore'
 import type { UserProfile } from './auth'
 import { db } from './firebase'
-import { teamRoles, isTeamRole, type TeamRole } from './teamRoles'
+import { teamRoles, inviteRoles, isTeamRole, isInviteRole, type InviteRole } from './teamRoles'
 
 type Member = {
   id: string
@@ -14,7 +14,7 @@ type Member = {
 const maxRows = 100
 const roleLabels: Record<string, string> = {
   super_admin: 'Super Admin',
-  org_admin: 'Pentadbir organisasi',
+  org_admin: 'Pemilik',
   marketing: 'Pemasaran',
   sales: 'Jualan',
   finance: 'Kewangan',
@@ -27,7 +27,7 @@ export default function MasterAdminModule({ profile }: { profile: UserProfile })
   const [members, setMembers] = useState<Member[] | null>(null)
   const [error, setError] = useState(false)
   const [email, setEmail] = useState('')
-  const [role, setRole] = useState<TeamRole>('sales')
+  const [role, setRole] = useState<InviteRole>('sales')
   const [link, setLink] = useState('')
   const [pending, setPending] = useState(false)
   const [feedback, setFeedback] = useState('')
@@ -106,8 +106,8 @@ export default function MasterAdminModule({ profile }: { profile: UserProfile })
           <div className="form-grid">
             <label>E-mel penerima<input type="email" required maxLength={254} value={email} onChange={event => setEmail(event.target.value)} /></label>
             <label>Peranan<select value={role} onChange={event => {
-              if (isTeamRole(event.target.value)) setRole(event.target.value)
-            }}>{teamRoles.map(value => <option key={value} value={value}>{roleLabels[value]}</option>)}</select></label>
+              if (isInviteRole(event.target.value)) setRole(event.target.value)
+            }}>{inviteRoles.map(value => <option key={value} value={value}>{roleLabels[value]}</option>)}</select></label>
           </div>
           <div className="form-actions"><button className="primary" disabled={pending}>Sediakan pautan jemputan</button></div>
           {link && <label>Pautan jemputan<input readOnly value={link} onFocus={event => event.target.select()} style={{ width: '100%' }} /></label>}
