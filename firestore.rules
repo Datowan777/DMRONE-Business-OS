@@ -6,7 +6,9 @@ service cloud.firestore {
     function activeMember(tenantId) {
       return signedIn()
         && exists(/databases/$(database)/documents/tenant_memberships/$(membershipKey(tenantId)))
-        && get(/databases/$(database)/documents/tenant_memberships/$(membershipKey(tenantId))).data.status == 'active';
+        && get(/databases/$(database)/documents/tenant_memberships/$(membershipKey(tenantId))).data.status == 'active'
+        && get(/databases/$(database)/documents/tenant_memberships/$(membershipKey(tenantId))).data.userId == request.auth.uid
+        && get(/databases/$(database)/documents/tenant_memberships/$(membershipKey(tenantId))).data.tenantId == tenantId;
     }
     function memberOf(tenantId) { return activeMember(tenantId); }
     function companyMember(tenantId, companyId) {
@@ -27,7 +29,8 @@ service cloud.firestore {
       allow create: if signedIn() && request.auth.uid == userId && request.resource.data.id == userId;
       allow update: if signedIn() && request.auth.uid == userId
         && request.resource.data.id == resource.data.id
-        && request.resource.data.email == resource.data.email;
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName']);
       allow delete: if false;
     }
     match /tenants/{tenantId} {
@@ -77,10 +80,61 @@ service cloud.firestore {
       return activeMember(tenantId)
         && get(/databases/$(database)/documents/tenant_memberships/$(membershipKey(tenantId))).data.role == 'super_admin';
     }
+    function teamRole(role) {
+      return role in ['marketing', 'sales', 'finance', 'hr', 'yarcare', 'auditor'];
+    }
+    function matchesInviteEmail(invite) {
+      return signedIn() && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() == invite.email;
+    }
+    function invitationPath(id) {
+      return /databases/$(database)/documents/team_invitations/$(id);
+    }
+    function validInvite(invite) {
+      return matchesInviteEmail(invite) && invite.status == 'pending'
+        && request.time < invite.createdAt + duration.value(7, 'd');
+    }
+    function validNewMembership(membershipId) {
+      let m = request.resource.data;
+      let invitation = invitationPath(m.invitationId);
+      let ticket = get(invitation).data;
+      let accepted = getAfter(invitation).data;
+      let profile = getAfter(/databases/$(database)/documents/platform_users/$(request.auth.uid)).data;
+      return m.keys().hasOnly(['userId', 'tenantId', 'tenantName', 'role', 'status', 'companyIds', 'branchIds', 'invitationId'])
+        && m.userId == request.auth.uid && membershipId == membershipKey(m.tenantId)
+        && m.tenantId == ticket.tenantId && m.tenantName == ticket.tenantName
+        && m.role == ticket.role && teamRole(m.role) && m.status == 'active'
+        && m.companyIds == [] && m.branchIds == []
+        && profile.defaultTenantId == m.tenantId && profile.status == 'active'
+        && validInvite(ticket) && accepted.status == 'accepted' && accepted.acceptedBy == request.auth.uid;
+    }
+    match /team_invitations/{inviteId} {
+      allow get: if canReviewMemberships(resource.data.tenantId) || matchesInviteEmail(resource.data);
+      allow list: if false;
+      allow create: if canReviewMemberships(request.resource.data.tenantId)
+        && request.resource.data.keys().hasOnly(['tenantId', 'tenantName', 'email', 'role', 'status', 'createdBy', 'createdAt'])
+        && request.resource.data.tenantName is string
+        && request.resource.data.email is string && request.resource.data.email.size() <= 254
+        && request.resource.data.email == request.resource.data.email.lower()
+        && teamRole(request.resource.data.role) && request.resource.data.status == 'pending'
+        && request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time;
+      allow update: if validInvite(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'acceptedBy', 'acceptedAt'])
+        && request.resource.data.status == 'accepted'
+        && request.resource.data.acceptedBy == request.auth.uid && request.resource.data.acceptedAt == request.time
+        && !exists(/databases/$(database)/documents/tenant_memberships/$(membershipKey(resource.data.tenantId)))
+        && getAfter(/databases/$(database)/documents/tenant_memberships/$(membershipKey(resource.data.tenantId))).data.invitationId == inviteId;
+      allow delete: if false;
+    }
     match /tenant_memberships/{membershipId} {
       allow get: if signedIn() && (resource.data.userId == request.auth.uid || canReviewMemberships(resource.data.tenantId));
       allow list: if canReviewMemberships(resource.data.tenantId);
-      allow write: if false;
+      allow create: if signedIn() && validNewMembership(membershipId);
+      allow update: if canReviewMemberships(resource.data.tenantId)
+        && resource.data.userId != request.auth.uid && teamRole(resource.data.role)
+        && teamRole(request.resource.data.role)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role']);
+      allow delete: if false;
     }
     match /roles/{roleId} {
       allow read: if memberOf(resource.data.tenantId);
