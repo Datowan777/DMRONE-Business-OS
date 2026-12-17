@@ -35,7 +35,7 @@ type TenantMembership = {
 }
 
 const roleModules: Record<Role, ModuleKey[]> = {
-  super_admin: ['command', 'marketing', 'crm', 'studio', 'commerce', 'finance', 'people', 'yarcare'],
+  super_admin: ['admin', 'command', 'marketing', 'crm', 'studio', 'commerce', 'finance', 'people', 'yarcare'],
   org_admin: ['command', 'marketing', 'crm', 'studio', 'commerce', 'finance', 'people', 'yarcare'],
   marketing: ['command', 'marketing', 'crm', 'studio'],
   sales: ['command', 'crm', 'commerce'],
