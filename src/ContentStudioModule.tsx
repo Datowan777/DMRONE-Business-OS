@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { addDoc, collection, doc, onSnapshot, orderBy, query, serverTimestamp, updateDoc } from 'firebase/firestore'
 import { db } from './firebase'
 import { useAuth } from './auth'
+import PosterStudio from './PosterStudio'
 import type { CampaignContentSource } from './MarketingModule'
 
 type ContentDraft = {
@@ -35,6 +36,7 @@ function generateCopy(brief: typeof emptyBrief) {
 export default function ContentStudioModule({ onCreateCampaign }: { onCreateCampaign: (content: CampaignContentSource) => void }) {
   const { profile } = useAuth()
   const [drafts, setDrafts] = useState<ContentDraft[]>([])
+  const [posterId, setPosterId] = useState<string | null>(null)
   const [brief, setBrief] = useState(emptyBrief)
   const [generated, setGenerated] = useState('')
   const [showForm, setShowForm] = useState(false)
@@ -52,6 +54,8 @@ export default function ContentStudioModule({ onCreateCampaign }: { onCreateCamp
   }, [profile?.orgId])
 
   const approved = useMemo(() => drafts.filter(item => item.status === 'Diluluskan').length, [drafts])
+
+  const posterSource = drafts.find(item => item.id === posterId && item.status === 'Diluluskan')
 
   function prepareDraft(event: FormEvent) {
     event.preventDefault()
@@ -92,9 +96,11 @@ export default function ContentStudioModule({ onCreateCampaign }: { onCreateCamp
     {generated && <div className="generated-copy"><div><b>Pratonton copywriting</b><span>Boleh disunting sebelum disimpan.</span></div><textarea aria-label="Copywriting" value={generated} onChange={e => setGenerated(e.target.value)} rows={9} /><button type="button" className="primary" disabled={saving} onClick={saveDraft}>{saving ? 'Menyimpan…' : 'Simpan sebagai draf'}</button></div>}
     </form>}
     {error && <div className="form-alert error">{error}</div>}
+    {posterSource && <PosterStudio key={posterSource.id} source={posterSource} onClose={() => setPosterId(null)} />}
     <div className="workspace-panel">{loading ? <div className="empty-state">Memuatkan kandungan…</div> : drafts.length === 0 ? <div className="empty-state"><b>Belum ada kandungan</b><span>Cipta brief pertama untuk membina pustaka copywriting DMR ONE.</span></div> : <div className="content-library">{drafts.map(item => <article key={item.id}><div className="content-card-top"><span>{item.channel}</span><select value={item.status} onChange={e => changeStatus(item,e.target.value)}><option>Draf</option><option>Semakan</option><option>Diluluskan</option><option>Arkib</option></select></div><h3>{item.title}</h3><small>{item.product} · {item.audience}</small><p>{item.copy}</p><div className="content-meta"><span>{item.objective}</span><span>{item.tone}</span></div>
       {item.status === 'Diluluskan' && (
         <div className="form-actions">
+          <button type="button" onClick={() => setPosterId(item.id)}>Jana poster</button>
           <button type="button" onClick={() => onCreateCampaign(item)}>Guna dalam kempen</button>
         </div>
       )}
