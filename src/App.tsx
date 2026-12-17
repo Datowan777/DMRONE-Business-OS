@@ -1,3 +1,4 @@
+import TeamInvitePage from './TeamInvitePage'
 import MasterAdminModule from './MasterAdminModule'
 import { useMemo, useState } from 'react'
 import { firebaseReady } from './firebase'
@@ -98,6 +99,8 @@ export default function App() {
   const [open, setOpen] = useState(false)
   const [campaignSource, setCampaignSource] = useState<{ uid: string; orgId: string; content: CampaignContentSource } | null>(null)
   if (loading) return <main className="auth-loading"><div className="loader" /><b>DMR ONE</b><span>Mengesahkan akses selamat…</span></main>
+  const inviteId = new URLSearchParams(window.location.hash.slice(1)).get('jemputan')
+  if (inviteId && /^[A-Za-z0-9]{20}$/.test(inviteId)) return <TeamInvitePage inviteId={inviteId} user={user} />
   if (!demoMode && (!user || !profile || !profile.active)) return <LoginPage />
   const currentSource = campaignSource && profile && campaignSource.uid === profile.uid && campaignSource.orgId === profile.orgId
     ? campaignSource.content
