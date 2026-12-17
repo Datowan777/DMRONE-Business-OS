@@ -1,4 +1,4 @@
-export type ModuleKey = 'command' | 'marketing' | 'crm' | 'studio' | 'commerce' | 'finance' | 'people' | 'yarcare'
+export type ModuleKey = 'command' | 'marketing' | 'crm' | 'studio' | 'commerce' | 'finance' | 'people' | 'yarcare' | 'admin'
 
 export const modules: Array<{ key: ModuleKey; label: string; short: string }> = [
   { key: 'command', label: 'Pusat Kawalan', short: 'PK' },
@@ -9,6 +9,7 @@ export const modules: Array<{ key: ModuleKey; label: string; short: string }> = 
   { key: 'finance', label: 'Finance', short: 'FN' },
   { key: 'people', label: 'People & HR', short: 'HR' },
   { key: 'yarcare', label: 'YARCare Connect', short: 'YC' },
+  { key: 'admin', label: 'Master Admin', short: 'MA' },
 ]
 
 export const leads = [
