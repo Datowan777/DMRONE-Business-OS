@@ -4,7 +4,7 @@ import { activity, leads, modules, type ModuleKey } from './data'
 import { useAuth } from './auth'
 import LoginPage from './LoginPage'
 import CRMModule from './CRMModule'
-import MarketingModule from './MarketingModule'
+import MarketingModule, { type CampaignContentSource } from './MarketingModule'
 import ContentStudioModule from './ContentStudioModule'
 
 const money = new Intl.NumberFormat('ms-MY', { style: 'currency', currency: 'MYR', maximumFractionDigits: 0 })
@@ -95,8 +95,20 @@ export default function App() {
   const { user, profile, loading, demoMode, allowedModules, logout } = useAuth()
   const [active, setActive] = useState<ModuleKey>('command')
   const [open, setOpen] = useState(false)
+  const [campaignSource, setCampaignSource] = useState<{ uid: string; orgId: string; content: CampaignContentSource } | null>(null)
   if (loading) return <main className="auth-loading"><div className="loader" /><b>DMR ONE</b><span>Mengesahkan akses selamat…</span></main>
   if (!demoMode && (!user || !profile || !profile.active)) return <LoginPage />
+  const currentSource = campaignSource && profile && campaignSource.uid === profile.uid && campaignSource.orgId === profile.orgId
+    ? campaignSource.content
+    : undefined
+
+  function openCampaign(content: CampaignContentSource) {
+    if (!profile || !allowedModules.includes('marketing')) return
+    setCampaignSource({ uid: profile.uid, orgId: profile.orgId, content })
+    setActive('marketing')
+    setOpen(false)
+  }
+
   const visibleModules = modules.filter(item => allowedModules.includes(item.key))
   const displayName = profile?.displayName || 'Pengguna DMR ONE'
   const initials = displayName.split(' ').slice(0, 2).map(word => word[0]).join('').toUpperCase()
@@ -104,14 +116,14 @@ export default function App() {
   return <div className="app-shell">
     <aside className={open ? 'open' : ''}>
       <div className="brand"><span>DMR</span><b>ONE</b><small>BUSINESS OS</small></div>
-      <nav>{visibleModules.map(item => <button key={item.key} className={active === item.key ? 'active' : ''} onClick={() => { setActive(item.key); setOpen(false) }}><i>{item.short}</i><span>{item.label}</span></button>)}</nav>
+      <nav>{visibleModules.map(item => <button key={item.key} className={active === item.key ? 'active' : ''} onClick={() => { setActive(item.key); setCampaignSource(null); setOpen(false) }}><i>{item.short}</i><span>{item.label}</span></button>)}</nav>
       <div className="system-status"><i className={firebaseReady ? 'online' : ''} /><div><b>{firebaseReady ? 'Sistem disambungkan' : 'Mod demonstrasi'}</b><small>{firebaseReady ? 'Firebase aktif' : 'Firebase belum dikonfigurasi'}</small></div></div>
       <div className="user"><span>{initials}</span><div><b>{displayName}</b><small>{roleLabel} · {profile?.organizationName}</small></div><button title="Log keluar" onClick={logout}>↗</button></div>
     </aside>
     {open && <button className="scrim" aria-label="Tutup menu" onClick={() => setOpen(false)} />}
     <main>
       <header><button className="menu" onClick={() => setOpen(!open)}><Icon name="menu" /></button><div className="search"><Icon name="search" /><input aria-label="Cari" placeholder="Cari prospek, invois, kempen..." /></div><button className="create"><Icon name="plus" /> Cipta baharu</button><button className="icon-btn"><Icon name="bell" /><i /></button></header>
-      <div className="page">{active === 'command' ? <Dashboard /> : active === 'crm' ? <CRMModule /> : active === 'marketing' ? <MarketingModule /> : active === 'studio' ? <ContentStudioModule /> : <ModulePlaceholder active={active} />}</div>
+      <div className="page">{active === 'command' ? <Dashboard /> : active === 'crm' ? <CRMModule /> : active === 'marketing' ? <MarketingModule key={currentSource?.id ?? 'manual'} source={currentSource} /> : active === 'studio' ? <ContentStudioModule onCreateCampaign={openCampaign} /> : <ModulePlaceholder active={active} />}</div>
     </main>
   </div>
 }
