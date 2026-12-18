@@ -65,3 +65,29 @@ Semua data operasi diletakkan di bawah `organizations/{orgId}` untuk pengasingan
 - Gunakan Cloud Functions untuk kelulusan, audit log dan integrasi pembayaran.
 - Lengkapkan ujian peranan, backup, pemulihan dan polisi privasi.
 - Jangan gunakan data pelanggan sebenar dalam staging.
+
+## UAT Fasa 1 DMR Telco
+
+Antara muka perintis dihadkan kepada `dmr-telco-uat` pada Firebase `dmrone-business-os-development` dan `dmr-telco` pada Firebase Production `dmrone-business-os-dev`. Semua transaksi perintis ialah simulasi.
+Gunakan peraturan Firestore dari PR ini di projek UAT dan data simulasi sahaja. Landing page
+menggunakan rujukan daripada akaun Ejen Jualan yang aktif. Fail QR dihasilkan dalam aplikasi.
+
+Pengesahan bayaran dan komisen disimpan pada satu rekod jualan melalui transaksi Firestore.
+Resit, kelulusan dan pembatalan dikekalkan sebagai sejarah. Paparan Finance menolak nilai
+kutipan yang dibatalkan dan menunjukkan komisen bersih sifar untuk rekod berkenaan.
+
+Ujian empat peranan dan aliran transaksi boleh diulang dengan emulator Firestore:
+
+```sh
+firebase emulators:exec --only firestore --project demo-dmrone-pilot 'npm run test:telco-rules'
+```
+
+Selepas UAT perintis disahkan, jadualkan integrasi mengikut urutan ini:
+
+| Selepas kelulusan UAT | Integrasi | Syarat uji |
+| --- | --- | --- |
+| Minggu 1 | AI Content Studio | Pautan kempen dan QR boleh digunakan pada bahan yang diluluskan |
+| Minggu 2 | POS | Pemetaan pelanggan dan produk daripada transaksi simulasi |
+| Minggu 3 | DMR360 Accounting | Import kutipan, resit, pembatalan dan pelarasan dengan ID yang unik |
+| Minggu 4 | DMR360 HR | Padanan ejen dan staf, akses mengikut peranan |
+| Minggu 5 | YARCare Connect | Rujukan atas persetujuan, dengan semakan status rentas sistem |

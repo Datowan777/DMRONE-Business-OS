@@ -6,7 +6,9 @@ service cloud.firestore {
     function activeMember(tenantId) {
       return signedIn()
         && exists(/databases/$(database)/documents/tenant_memberships/$(membershipKey(tenantId)))
-        && get(/databases/$(database)/documents/tenant_memberships/$(membershipKey(tenantId))).data.status == 'active';
+        && get(/databases/$(database)/documents/tenant_memberships/$(membershipKey(tenantId))).data.status == 'active'
+        && get(/databases/$(database)/documents/tenant_memberships/$(membershipKey(tenantId))).data.userId == request.auth.uid
+        && get(/databases/$(database)/documents/tenant_memberships/$(membershipKey(tenantId))).data.tenantId == tenantId;
     }
     function memberOf(tenantId) { return activeMember(tenantId); }
     function companyMember(tenantId, companyId) {
@@ -22,12 +24,99 @@ service cloud.firestore {
         && request.resource.data.companyId == resource.data.companyId;
     }
 
+    function pilotRole(tenantId, roles) {
+      return activeMember(tenantId)
+        && get(/databases/$(database)/documents/tenant_memberships/$(membershipKey(tenantId))).data.role in roles;
+    }
+    function pilotTenant(tenantId) {
+      return tenantId in ['dmr-telco', 'dmr-telco-uat'];
+    }
+    function pilotOwner(tenantId) {
+      return pilotRole(tenantId, ['org_admin', 'super_admin']);
+    }
+    function pilotFinance(tenantId) {
+      return pilotRole(tenantId, ['org_admin', 'super_admin', 'finance']);
+    }
+    function liveReference(tenantId, agentUid, code) {
+      let membershipId = agentUid + '_' + tenantId;
+      let member = get(/databases/$(database)/documents/tenant_memberships/$(membershipId)).data;
+      let reference = get(/databases/$(database)/documents/tenants/$(tenantId)/telcoRefs/$(agentUid)).data;
+      return member.userId == agentUid && member.tenantId == tenantId && member.role == 'sales'
+        && member.status == 'active' && reference.code == code;
+    }
+    function publicProspect(tenantId, phone, prospect) {
+      return prospect.keys().hasOnly(['caseId', 'phone', 'name', 'product', 'consent', 'agentUid', 'referenceCode', 'stage', 'createdAt'])
+        && prospect.caseId is string && prospect.caseId.matches('^SIM-[a-f0-9-]{36}$')
+        && prospect.phone == phone && phone.matches('^601[0-9]{8,9}$')
+        && prospect.name is string && prospect.name.size() >= 2 && prospect.name.size() <= 100
+        && prospect.product in ['Pelan mudah alih', 'Internet rumah', 'Internet perniagaan']
+        && prospect.consent == true && prospect.stage == 'new' && prospect.createdAt == request.time
+        && prospect.agentUid is string && prospect.agentUid.matches('^[a-zA-Z0-9_-]{1,128}$')
+        && prospect.referenceCode is string && prospect.referenceCode.matches('^[a-f0-9]{32}$')
+        && liveReference(tenantId, prospect.agentUid, prospect.referenceCode);
+    }
+    function changesOnly(before, after, keys) {
+      return after.diff(before).affectedKeys().hasOnly(keys);
+    }
+    function currentStamp(stamp) {
+      return stamp.by == request.auth.uid && stamp.at == request.time;
+    }
+    function basicStamp(stamp) {
+      return stamp.keys().hasOnly(['by', 'at']) && currentStamp(stamp);
+    }
+    function validQuote(before, after) {
+      let quote = after.quote;
+      return quote.keys().hasOnly(['id', 'cents', 'by', 'at'])
+        && quote.id == 'Q-' + before.caseId && quote.cents is int && quote.cents > 0
+        && quote.cents <= 99999999 && currentStamp(quote);
+    }
+    function validDocument(stamp, id) {
+      return stamp.keys().hasOnly(['id', 'by', 'at']) && stamp.id == id && currentStamp(stamp);
+    }
+    function salesTransition(before, after) {
+      return (before.stage == 'new' && after.stage == 'contacted' && changesOnly(before, after, ['stage']))
+        || (before.stage in ['new', 'contacted', 'quoted', 'awaiting'] && after.stage == 'lost'
+          && changesOnly(before, after, ['stage']))
+        || (before.stage in ['new', 'contacted', 'quoted', 'awaiting'] && changesOnly(before, after, ['followUp'])
+          && after.followUp is string && after.followUp.size() > 0 && after.followUp.size() <= 250)
+        || (before.stage == 'contacted' && after.stage == 'quoted'
+          && changesOnly(before, after, ['stage', 'quote']) && validQuote(before, after))
+        || (before.stage == 'quoted' && after.stage == 'awaiting' && changesOnly(before, after, ['stage', 'invoice'])
+          && validDocument(after.invoice, 'INV-' + before.caseId));
+    }
+    function configuredRate(tenantId) {
+      let path = /databases/$(database)/documents/tenants/$(tenantId)/telcoSettings/commission;
+      return exists(path) ? get(path).data.rateBps : 1000;
+    }
+    function validCommission(tenantId, before, after) {
+      let scaled = before.quote.cents * after.rateBps;
+      return after.rateBps == configuredRate(tenantId) && after.commissionCents is int
+        && after.commissionCents >= 0 && after.commissionCents * 10000 <= scaled
+        && (after.commissionCents + 1) * 10000 > scaled;
+    }
+    function validCancellation(cancel) {
+      return cancel.keys().hasOnly(['reason', 'by', 'at']) && currentStamp(cancel)
+        && cancel.reason is string && cancel.reason.size() > 0 && cancel.reason.size() <= 250;
+    }
+    function financeTransition(tenantId, before, after) {
+      return (before.stage == 'awaiting' && !('failure' in before) && changesOnly(before, after, ['failure'])
+          && basicStamp(after.failure))
+        || (before.stage == 'awaiting' && after.stage == 'paid' && !('receipt' in before)
+          && changesOnly(before, after, ['stage', 'receipt', 'rateBps', 'commissionCents'])
+          && validDocument(after.receipt, 'RES-' + before.caseId) && validCommission(tenantId, before, after))
+        || (before.stage == 'paid' && !('approval' in before) && changesOnly(before, after, ['approval'])
+          && basicStamp(after.approval))
+        || (before.stage == 'paid' && after.stage == 'lost' && !('cancellation' in before)
+          && changesOnly(before, after, ['stage', 'cancellation']) && validCancellation(after.cancellation));
+    }
+
     match /platform_users/{userId} {
       allow read: if signedIn() && request.auth.uid == userId;
       allow create: if signedIn() && request.auth.uid == userId && request.resource.data.id == userId;
       allow update: if signedIn() && request.auth.uid == userId
         && request.resource.data.id == resource.data.id
-        && request.resource.data.email == resource.data.email;
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName']);
       allow delete: if false;
     }
     match /tenants/{tenantId} {
@@ -37,10 +126,38 @@ service cloud.firestore {
       allow update: if memberOf(tenantId) && unchangedScope();
       allow delete: if false;
 
+      match /telcoRefs/{agentUid} {
+        allow get: if pilotTenant(tenantId) && (pilotOwner(tenantId) || (pilotRole(tenantId, ['sales']) && request.auth.uid == agentUid));
+        allow create: if pilotTenant(tenantId) && pilotRole(tenantId, ['sales']) && request.auth.uid == agentUid
+          && request.resource.data.keys().hasOnly(['code', 'createdAt'])
+          && request.resource.data.code is string && request.resource.data.code.matches('^[a-f0-9]{32}$')
+          && request.resource.data.createdAt == request.time;
+      }
+      match /telcoSettings/{setting} {
+        allow get: if pilotTenant(tenantId) && setting == 'commission' && pilotFinance(tenantId);
+        allow create, update: if pilotTenant(tenantId) && setting == 'commission' && pilotOwner(tenantId)
+          && request.resource.data.keys().hasOnly(['rateBps', 'changedBy', 'changedAt'])
+          && request.resource.data.rateBps is int && request.resource.data.rateBps >= 0
+          && request.resource.data.rateBps <= 10000
+          && request.resource.data.changedBy == request.auth.uid
+          && request.resource.data.changedAt == request.time;
+      }
+      match /telcoLeads/{phone} {
+        allow get, list: if pilotTenant(tenantId) && (pilotFinance(tenantId) || (pilotRole(tenantId, ['sales']) && resource.data.agentUid == request.auth.uid));
+        allow create: if pilotTenant(tenantId) && publicProspect(tenantId, phone, request.resource.data);
+        allow update: if pilotTenant(tenantId) && (((pilotOwner(tenantId) || (pilotRole(tenantId, ['sales']) && resource.data.agentUid == request.auth.uid))
+            && salesTransition(resource.data, request.resource.data))
+          || (pilotFinance(tenantId) && financeTransition(tenantId, resource.data, request.resource.data)));
+      }
+
       match /leads/{leadId} {
-        allow read: if memberOf(tenantId);
-        allow create, update: if memberOf(tenantId)
-          && request.resource.data.tenantId == tenantId;
+        allow read: if memberOf(tenantId)
+          && (!pilotRole(tenantId, ['sales']) || resource.data.assignedTo == request.auth.uid);
+        allow create: if memberOf(tenantId) && request.resource.data.tenantId == tenantId
+          && (!pilotRole(tenantId, ['sales']) || request.resource.data.assignedTo == request.auth.uid);
+        allow update: if memberOf(tenantId) && request.resource.data.tenantId == tenantId
+          && (!pilotRole(tenantId, ['sales']) || (resource.data.assignedTo == request.auth.uid
+            && request.resource.data.assignedTo == request.auth.uid));
         allow delete: if memberOf(tenantId)
           && get(/databases/$(database)/documents/tenant_memberships/$(membershipKey(tenantId))).data.role in ['super_admin', 'org_admin'];
       }
@@ -77,10 +194,62 @@ service cloud.firestore {
       return activeMember(tenantId)
         && get(/databases/$(database)/documents/tenant_memberships/$(membershipKey(tenantId))).data.role == 'super_admin';
     }
+    function teamRole(role) {
+      return role in ['marketing', 'sales', 'finance', 'hr', 'yarcare', 'auditor'];
+    }
+    function inviteRole(role) { return teamRole(role) || role == 'org_admin'; }
+    function matchesInviteEmail(invite) {
+      return signedIn() && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() == invite.email;
+    }
+    function invitationPath(id) {
+      return /databases/$(database)/documents/team_invitations/$(id);
+    }
+    function validInvite(invite) {
+      return matchesInviteEmail(invite) && invite.status == 'pending'
+        && request.time < invite.createdAt + duration.value(7, 'd');
+    }
+    function validNewMembership(membershipId) {
+      let m = request.resource.data;
+      let invitation = invitationPath(m.invitationId);
+      let ticket = get(invitation).data;
+      let accepted = getAfter(invitation).data;
+      let profile = getAfter(/databases/$(database)/documents/platform_users/$(request.auth.uid)).data;
+      return m.keys().hasOnly(['userId', 'tenantId', 'tenantName', 'role', 'status', 'companyIds', 'branchIds', 'invitationId'])
+        && m.userId == request.auth.uid && membershipId == membershipKey(m.tenantId)
+        && m.tenantId == ticket.tenantId && m.tenantName == ticket.tenantName
+        && m.role == ticket.role && inviteRole(m.role) && m.status == 'active'
+        && m.companyIds == [] && m.branchIds == []
+        && profile.defaultTenantId == m.tenantId && profile.status == 'active'
+        && validInvite(ticket) && accepted.status == 'accepted' && accepted.acceptedBy == request.auth.uid;
+    }
+    match /team_invitations/{inviteId} {
+      allow get: if canReviewMemberships(resource.data.tenantId) || matchesInviteEmail(resource.data);
+      allow list: if false;
+      allow create: if canReviewMemberships(request.resource.data.tenantId)
+        && request.resource.data.keys().hasOnly(['tenantId', 'tenantName', 'email', 'role', 'status', 'createdBy', 'createdAt'])
+        && request.resource.data.tenantName is string
+        && request.resource.data.email is string && request.resource.data.email.size() <= 254
+        && request.resource.data.email == request.resource.data.email.lower()
+        && inviteRole(request.resource.data.role) && request.resource.data.status == 'pending'
+        && request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time;
+      allow update: if validInvite(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'acceptedBy', 'acceptedAt'])
+        && request.resource.data.status == 'accepted'
+        && request.resource.data.acceptedBy == request.auth.uid && request.resource.data.acceptedAt == request.time
+        && !exists(/databases/$(database)/documents/tenant_memberships/$(membershipKey(resource.data.tenantId)))
+        && getAfter(/databases/$(database)/documents/tenant_memberships/$(membershipKey(resource.data.tenantId))).data.invitationId == inviteId;
+      allow delete: if false;
+    }
     match /tenant_memberships/{membershipId} {
       allow get: if signedIn() && (resource.data.userId == request.auth.uid || canReviewMemberships(resource.data.tenantId));
       allow list: if canReviewMemberships(resource.data.tenantId);
-      allow write: if false;
+      allow create: if signedIn() && validNewMembership(membershipId);
+      allow update: if canReviewMemberships(resource.data.tenantId)
+        && resource.data.userId != request.auth.uid && teamRole(resource.data.role)
+        && teamRole(request.resource.data.role)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role']);
+      allow delete: if false;
     }
     match /roles/{roleId} {
       allow read: if memberOf(resource.data.tenantId);

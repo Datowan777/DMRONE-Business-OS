@@ -3,6 +3,7 @@ import { onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword,
 import { doc, getDoc } from 'firebase/firestore'
 import { auth, db, firebaseReady } from './firebase'
 import type { ModuleKey } from './data'
+import { pilotTenant } from './telco'
 
 export type Role = 'super_admin' | 'org_admin' | 'marketing' | 'sales' | 'finance' | 'hr' | 'yarcare' | 'auditor'
 
@@ -129,7 +130,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loading,
     error,
     demoMode: !firebaseReady,
-    allowedModules: profile?.active ? roleModules[profile.role] : [],
+    allowedModules: profile?.active
+      ? profile.role === 'sales' && profile.orgId === pilotTenant
+        ? ['command', 'marketing', 'crm', 'commerce']
+        : roleModules[profile.role]
+      : [],
     login: async (email, password) => {
       if (!auth) return
       setError('')
