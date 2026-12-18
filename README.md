@@ -68,7 +68,7 @@ Semua data operasi diletakkan di bawah `organizations/{orgId}` untuk pengasingan
 
 ## UAT Fasa 1 DMR Telco
 
-Antara muka perintis aktif apabila build menggunakan projek Firebase `dmrone-business-os-development`.
+Antara muka perintis dihadkan kepada `dmr-telco-uat` pada Firebase `dmrone-business-os-development` dan `dmr-telco` pada Firebase Production `dmrone-business-os-dev`. Semua transaksi perintis ialah simulasi.
 Gunakan peraturan Firestore dari PR ini di projek UAT dan data simulasi sahaja. Landing page
 menggunakan rujukan daripada akaun Ejen Jualan yang aktif. Fail QR dihasilkan dalam aplikasi.
 

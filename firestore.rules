@@ -28,6 +28,9 @@ service cloud.firestore {
       return activeMember(tenantId)
         && get(/databases/$(database)/documents/tenant_memberships/$(membershipKey(tenantId))).data.role in roles;
     }
+    function pilotTenant(tenantId) {
+      return tenantId in ['dmr-telco', 'dmr-telco-uat'];
+    }
     function pilotOwner(tenantId) {
       return pilotRole(tenantId, ['org_admin', 'super_admin']);
     }
@@ -124,15 +127,15 @@ service cloud.firestore {
       allow delete: if false;
 
       match /telcoRefs/{agentUid} {
-        allow get: if pilotOwner(tenantId) || (pilotRole(tenantId, ['sales']) && request.auth.uid == agentUid);
-        allow create: if pilotRole(tenantId, ['sales']) && request.auth.uid == agentUid
+        allow get: if pilotTenant(tenantId) && (pilotOwner(tenantId) || (pilotRole(tenantId, ['sales']) && request.auth.uid == agentUid));
+        allow create: if pilotTenant(tenantId) && pilotRole(tenantId, ['sales']) && request.auth.uid == agentUid
           && request.resource.data.keys().hasOnly(['code', 'createdAt'])
           && request.resource.data.code is string && request.resource.data.code.matches('^[a-f0-9]{32}$')
           && request.resource.data.createdAt == request.time;
       }
       match /telcoSettings/{setting} {
-        allow get: if setting == 'commission' && pilotFinance(tenantId);
-        allow create, update: if setting == 'commission' && pilotOwner(tenantId)
+        allow get: if pilotTenant(tenantId) && setting == 'commission' && pilotFinance(tenantId);
+        allow create, update: if pilotTenant(tenantId) && setting == 'commission' && pilotOwner(tenantId)
           && request.resource.data.keys().hasOnly(['rateBps', 'changedBy', 'changedAt'])
           && request.resource.data.rateBps is int && request.resource.data.rateBps >= 0
           && request.resource.data.rateBps <= 10000
@@ -140,11 +143,11 @@ service cloud.firestore {
           && request.resource.data.changedAt == request.time;
       }
       match /telcoLeads/{phone} {
-        allow get, list: if pilotFinance(tenantId) || (pilotRole(tenantId, ['sales']) && resource.data.agentUid == request.auth.uid);
-        allow create: if publicProspect(tenantId, phone, request.resource.data);
-        allow update: if ((pilotOwner(tenantId) || (pilotRole(tenantId, ['sales']) && resource.data.agentUid == request.auth.uid))
+        allow get, list: if pilotTenant(tenantId) && (pilotFinance(tenantId) || (pilotRole(tenantId, ['sales']) && resource.data.agentUid == request.auth.uid));
+        allow create: if pilotTenant(tenantId) && publicProspect(tenantId, phone, request.resource.data);
+        allow update: if pilotTenant(tenantId) && (((pilotOwner(tenantId) || (pilotRole(tenantId, ['sales']) && resource.data.agentUid == request.auth.uid))
             && salesTransition(resource.data, request.resource.data))
-          || (pilotFinance(tenantId) && financeTransition(tenantId, resource.data, request.resource.data));
+          || (pilotFinance(tenantId) && financeTransition(tenantId, resource.data, request.resource.data)));
       }
 
       match /leads/{leadId} {

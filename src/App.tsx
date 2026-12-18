@@ -1,6 +1,6 @@
 import TelcoPilot, { TelcoCampaign } from './TelcoPilot'
 import TelcoLanding from './TelcoLanding'
-import { pilotEnabled, parseReferral, adminRole } from './telco'
+import { pilotTenant, parseReferral, adminRole } from './telco'
 import TeamInvitePage from './TeamInvitePage'
 import MasterAdminModule from './MasterAdminModule'
 import { useMemo, useState } from 'react'
@@ -102,13 +102,13 @@ export default function App() {
   const [open, setOpen] = useState(false)
   const [campaignSource, setCampaignSource] = useState<{ uid: string; orgId: string; content: CampaignContentSource } | null>(null)
   const search = new URLSearchParams(window.location.search)
-  if (pilotEnabled && search.has('kempen')) return <TelcoLanding referral={parseReferral(search)} />
+  if (pilotTenant && search.has('kempen')) return <TelcoLanding referral={parseReferral(search)} />
   if (loading) return <main className="auth-loading"><div className="loader" /><b>DMR ONE</b><span>Mengesahkan akses selamat…</span></main>
   const inviteId = new URLSearchParams(window.location.hash.slice(1)).get('jemputan')
   if (inviteId && /^[A-Za-z0-9]{20}$/.test(inviteId)) return <TeamInvitePage inviteId={inviteId} user={user} />
   if (!demoMode && (!user || !profile || !profile.active)) return <LoginPage />
   const active = allowedModules.includes(selectedModule) ? selectedModule : 'command'
-  const usePilot = pilotEnabled && profile && ['super_admin', 'org_admin', 'sales', 'finance'].includes(profile.role)
+  const usePilot = profile && profile.orgId === pilotTenant && ['super_admin', 'org_admin', 'sales', 'finance'].includes(profile.role)
   const view = active === 'finance' || (active === 'commerce' && profile?.role === 'finance')
     ? 'finance' : active === 'command' ? 'command' : 'crm'
   const currentSource = campaignSource && profile && campaignSource.uid === profile.uid && campaignSource.orgId === profile.orgId

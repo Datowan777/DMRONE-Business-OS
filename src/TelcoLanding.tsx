@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { db } from './firebase'
-import { products, registerProspect, type Referral } from './telco'
+import { pilotLabel, products, registerProspect, type Referral } from './telco'
 
 export default function TelcoLanding({ referral }: { referral: Referral | null }) {
   const [status, setStatus] = useState('')
@@ -30,7 +30,7 @@ export default function TelcoLanding({ referral }: { referral: Referral | null }
   return <main className="pilot-landing">
     <div className="brand"><span>DMR</span><b>ONE</b><small>DMR TELCO</small></div>
     <h1>Daftar minat pelan telco</h1>
-    <p>Pratonton UAT. Gunakan maklumat simulasi sahaja.</p>
+    <p>{pilotLabel}. Gunakan maklumat simulasi sahaja.</p>
     {!db || !referral ? <p role="alert">Pautan ejen tidak sah. Dapatkan pautan daripada ejen anda.</p>
       : done ? <p role="status">Pendaftaran berjaya. Maklumat telah dihantar kepada ejen.</p>
       : <form className="data-form" onSubmit={submit}>

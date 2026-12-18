@@ -4,7 +4,7 @@ import QRCode from 'qrcode'
 import type { UserProfile } from './auth'
 import { db } from './firebase'
 import {
-  adminRole, createReferral, defaultRateBps, financeRole, formatCents, rateRef,
+  adminRole, createReferral, defaultRateBps, financeRole, formatCents, pilotLabel, rateRef,
   stages, telcoCollection, updateSale, type Action, type TelcoLead,
 } from './telco'
 import './telco.css'
@@ -41,7 +41,7 @@ export function TelcoCampaign({ profile }: { profile: UserProfile }) {
     }
   }
   return <section className="workspace-module">
-    <div className="module-header"><div><h1>Kempen DMR Telco</h1><p>Pautan pendaftaran dan QR peribadi untuk ejen jualan UAT.</p></div></div>
+    <div className="module-header"><div><h1>Kempen DMR Telco</h1><p>Pautan pendaftaran dan QR peribadi untuk ejen jualan. Gunakan data simulasi.</p></div></div>
     <div className="data-form pilot-campaign">
       {profile.role === 'sales'
         ? <button className="primary" disabled={busy} onClick={() => void generate()}>{busy ? 'Memuatkan…' : 'Paparkan pautan dan QR ejen'}</button>
@@ -194,7 +194,7 @@ export default function TelcoPilot({ profile, view }: { profile: UserProfile; vi
   }, [profile.orgId, profile.role, profile.uid])
 
   return <section className="workspace-module">
-    <div className="module-header"><div><p className="eyebrow">DMR TELCO · UAT SIMULASI</p>
+    <div className="module-header"><div><p className="eyebrow">DMR TELCO · {pilotLabel}</p>
       <h1>{view === 'command' ? 'Pusat Kawalan' : view === 'finance' ? 'Finance' : 'CRM & Prospek'}</h1>
       <p>{profile.organizationName}</p></div></div>
     {view === 'finance' && adminRole(profile.role) && <CommissionSettings profile={profile} />}

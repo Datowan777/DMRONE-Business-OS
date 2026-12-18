@@ -1,7 +1,12 @@
 import { collection, doc, getDocFromServer, runTransaction, serverTimestamp, setDoc, type Firestore } from 'firebase/firestore'
 import type { UserProfile } from './auth'
 
-export const pilotEnabled = import.meta.env.VITE_FIREBASE_PROJECT_ID === 'dmrone-business-os-development'
+const pilotTenants: Record<string, string> = {
+  'dmrone-business-os-development': 'dmr-telco-uat',
+  'dmrone-business-os-dev': 'dmr-telco',
+}
+export const pilotTenant = pilotTenants[import.meta.env.VITE_FIREBASE_PROJECT_ID] ?? null
+export const pilotLabel = pilotTenant === 'dmr-telco-uat' ? 'UAT simulasi' : 'Perintis simulasi'
 export const products = ['Pelan mudah alih', 'Internet rumah', 'Internet perniagaan'] as const
 export const stages = {
   new: 'Baharu', contacted: 'Dihubungi', quoted: 'Sebut Harga',
@@ -44,7 +49,7 @@ export function parseReferral(search: URLSearchParams): Referral | null {
   const tenant = search.get('kempen') ?? ''
   const agent = search.get('ejen') ?? ''
   const code = search.get('ref') ?? ''
-  return /^[a-zA-Z0-9_-]{1,100}$/.test(tenant) && /^[a-zA-Z0-9_-]{1,128}$/.test(agent)
+  return tenant === pilotTenant && /^[a-zA-Z0-9_-]{1,128}$/.test(agent)
     && /^[a-f0-9]{32}$/.test(code) ? { tenant, agent, code } : null
 }
 
