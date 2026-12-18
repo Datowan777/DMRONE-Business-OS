@@ -170,9 +170,14 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/tenant_memberships/$(membershipKey(tenantId))).data.role in ['super_admin', 'org_admin'];
       }
       match /contentDrafts/{draftId} {
-        allow read: if memberOf(tenantId);
+        allow read: if memberOf(tenantId)
+          && (!pilotRole(tenantId, ['sales']) || (tenantId == 'dmr-telco-uat'
+            && resource.data.status == 'Diluluskan' && resource.data.telcoShare == true));
         allow create, update: if memberOf(tenantId)
           && request.resource.data.tenantId == tenantId
+          && (request.resource.data.get('telcoShare', false) == false
+            || (tenantId == 'dmr-telco-uat' && request.resource.data.telcoShare == true
+              && request.resource.data.status == 'Diluluskan'))
           && get(/databases/$(database)/documents/tenant_memberships/$(membershipKey(tenantId))).data.role in ['super_admin', 'org_admin', 'marketing'];
         allow delete: if memberOf(tenantId)
           && get(/databases/$(database)/documents/tenant_memberships/$(membershipKey(tenantId))).data.role in ['super_admin', 'org_admin'];

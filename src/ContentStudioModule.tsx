@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { addDoc, collection, doc, onSnapshot, orderBy, query, serverTimestamp, updateDoc } from 'firebase/firestore'
 import { db } from './firebase'
 import { useAuth } from './auth'
+import { telcoStudioUat } from './TelcoStudioAssets'
 import type { CampaignContentSource } from './MarketingModule'
 
 type ContentDraft = {
@@ -15,6 +16,7 @@ type ContentDraft = {
   offer: string
   copy: string
   status: string
+  telcoShare?: boolean
 }
 
 const objectives = ['Dapatkan prospek', 'Tingkatkan jualan', 'Kesedaran jenama', 'Ajak ke WhatsApp', 'Promosi acara']
@@ -41,6 +43,7 @@ export default function ContentStudioModule({ onCreateCampaign }: { onCreateCamp
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const canShareTelco = telcoStudioUat && profile?.orgId === 'dmr-telco-uat'
 
   useEffect(() => {
     if (!db || !profile?.orgId) return
@@ -73,8 +76,16 @@ export default function ContentStudioModule({ onCreateCampaign }: { onCreateCamp
 
   async function changeStatus(item: ContentDraft, status: string) {
     if (!db || !profile) return
-    try { await updateDoc(doc(db, 'tenants', profile.orgId, 'contentDrafts', item.id), { status, updatedAt: serverTimestamp() }) }
+    try { await updateDoc(doc(db, 'tenants', profile.orgId, 'contentDrafts', item.id), { status, updatedAt: serverTimestamp(), ...(status !== 'Diluluskan' && item.telcoShare ? { telcoShare: false } : {}) }) }
     catch { setError('Status kandungan gagal dikemas kini.') }
+  }
+
+  async function shareTelco(item: ContentDraft, telcoShare: boolean) {
+    if (!db || !profile || !canShareTelco) return
+    setError('')
+    try {
+      await updateDoc(doc(db, 'tenants', profile.orgId, 'contentDrafts', item.id), { telcoShare, updatedAt: serverTimestamp() })
+    } catch { setError('Edaran bahan telco gagal dikemas kini. Semak status kelulusan.') }
   }
 
   return <section className="workspace-module">
@@ -96,6 +107,9 @@ export default function ContentStudioModule({ onCreateCampaign }: { onCreateCamp
       {item.status === 'Diluluskan' && (
         <div className="form-actions">
           <button type="button" onClick={() => onCreateCampaign(item)}>Guna dalam kempen</button>
+          {canShareTelco && <button type="button" onClick={() => void shareTelco(item, !item.telcoShare)}>
+            {item.telcoShare ? 'Hentikan edaran kepada ejen' : 'Edar kepada ejen telco'}
+          </button>}
         </div>
       )}
     </article>)}</div>}</div>
