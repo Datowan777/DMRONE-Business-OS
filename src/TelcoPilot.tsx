@@ -4,9 +4,10 @@ import QRCode from 'qrcode'
 import type { UserProfile } from './auth'
 import { db } from './firebase'
 import {
-  adminRole, createReferral, defaultRateBps, financeRole, formatCents, pilotLabel, rateRef,
+  adminRole, createReferral, defaultRateBps, financeRole, formatCents, pilotLabel, pilotTenant, rateRef,
   stages, telcoCollection, updateSale, type Action, type TelcoLead,
 } from './telco'
+import TelcoStudioAssets from './TelcoStudioAssets'
 import './telco.css'
 
 type View = 'command' | 'crm' | 'finance'
@@ -51,6 +52,8 @@ export function TelcoCampaign({ profile }: { profile: UserProfile }) {
         <label>Pautan pendaftaran<input readOnly value={link} onFocus={event => event.target.select()} /></label>
         <div className="pilot-actions"><a href={link} target="_blank" rel="noreferrer">Buka borang</a><a href={qr} download="qr-dmr-telco.png">Muat turun QR</a></div></>}
     </div>
+    {profile.orgId === pilotTenant && profile.role === 'sales' && link
+      && <TelcoStudioAssets tenant={profile.orgId} link={link} />}
   </section>
 }
 
