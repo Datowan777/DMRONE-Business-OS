@@ -3,8 +3,7 @@ import { collection, doc, getDocFromServer, onSnapshot, query, where } from 'fir
 import QRCode from 'qrcode'
 import { db } from './firebase'
 
-export const telcoStudioUat =
-  import.meta.env.VITE_FIREBASE_PROJECT_ID === 'dmrone-business-os-development'
+import { pilotLabel } from './telco'
 
 type StudioAsset = {
   id: string
@@ -68,7 +67,7 @@ async function buildPoster(asset: StudioAsset, link: string) {
   context.drawImage(qr, 330, 745)
   context.fillStyle = '#b7d7ca'
   context.font = '500 27px system-ui'
-  context.fillText('UAT · Bahan simulasi', 540, 1228)
+  context.fillText(pilotLabel, 540, 1228)
   return canvas.toDataURL('image/png')
 }
 
@@ -117,7 +116,7 @@ export default function TelcoStudioAssets({ tenant, link }: { tenant: string; li
         if (action === 'download') {
           const download = document.createElement('a')
           download.href = src
-          download.download = 'poster-dmr-telco-uat.png'
+          download.download = 'poster-dmr-telco.png'
           download.click()
         }
       }

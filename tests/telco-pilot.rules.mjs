@@ -4,7 +4,7 @@ import { after, before, test } from 'node:test'
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing'
 import { collection, doc, getDoc, getDocs, query, runTransaction, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore'
 
-const tenant = 'dmr-telco-uat'
+const tenant = process.env.DMR_TELCO_TEST_TENANT ?? 'dmr-telco-uat'
 const otherTenant = 'sim-organisasi-lain'
 const phone = '601100000812'
 const caseId = 'SIM-00000000-0000-4000-8000-000000000812'

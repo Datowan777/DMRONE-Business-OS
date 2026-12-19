@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { addDoc, collection, doc, onSnapshot, orderBy, query, serverTimestamp, updateDoc } from 'firebase/firestore'
 import { db } from './firebase'
 import { useAuth } from './auth'
-import { telcoStudioUat } from './TelcoStudioAssets'
+import { pilotTenant } from './telco'
 import type { CampaignContentSource } from './MarketingModule'
 
 type ContentDraft = {
@@ -43,7 +43,7 @@ export default function ContentStudioModule({ onCreateCampaign }: { onCreateCamp
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const canShareTelco = telcoStudioUat && profile?.orgId === 'dmr-telco-uat'
+  const canShareTelco = Boolean(pilotTenant && profile?.orgId === pilotTenant)
 
   useEffect(() => {
     if (!db || !profile?.orgId) return
